@@ -1,307 +1,266 @@
-/**
- * Saket Chawla - Portfolio Website Script
- * Replicates Param Jain's desiznvalt brutalist interactions:
- * Marquee ticker replication, custom trailing square cursors, 
- * scroll direction toggles, and credential viewer modal overlay.
- */
+/* ==========================================================================
+   Saket Chawla — Portfolio Interactive Runtime
+   Replicates reference interactions: theme switcher, floating shrinking pill
+   nav with sliding indicator, intro curtain, IntersectionObserver reveals,
+   accordion panels, scroll-words highlight, 3D tilt card, and Lenis scroll.
+   ========================================================================== */
 
-document.addEventListener('DOMContentLoaded', () => {
+(() => {
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    /* ==========================================================================
-       1. CUSTOM ANIMATED MAGNETIC BLOCK CURSOR
-       ========================================================================== */
-    const cursorDot = document.getElementById('cursor-dot');
-    const cursorRing = document.getElementById('cursor-ring');
-    const cursorText = document.getElementById('cursor-text');
-    
-    if (cursorDot && cursorRing) {
-        let mouseX = 0;
-        let mouseY = 0;
-        let ringX = 0;
-        let ringY = 0;
+  /* ------------------------------------------------------------------------
+     1. Theme Management
+     ------------------------------------------------------------------------ */
+  const root = document.documentElement;
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  const themeBtn = document.querySelector("[data-theme-toggle]");
 
-        // Track real mouse coordinates
-        window.addEventListener('mousemove', (e) => {
-            mouseX = e.clientX;
-            mouseY = e.clientY;
-            
-            // Move square dot immediately
-            cursorDot.style.left = `${mouseX}px`;
-            cursorDot.style.top = `${mouseY}px`;
-        });
-
-        // Lerp loop for the square trail ring
-        function animateCursorRing() {
-            ringX += (mouseX - ringX) * 0.15;
-            ringY += (mouseY - ringY) * 0.15;
-
-            cursorRing.style.left = `${ringX}px`;
-            cursorRing.style.top = `${ringY}px`;
-
-            requestAnimationFrame(animateCursorRing);
-        }
-        
-        animateCursorRing();
-
-        // Mouse hover interactions with standard links/buttons and card tooltips
-        function updateHoverListeners() {
-            const hoverables = document.querySelectorAll('a, button, .btn, .theme-toggle-btn, .contact-cell-link');
-            hoverables.forEach(el => {
-                el.removeEventListener('mouseenter', addHoverClass);
-                el.removeEventListener('mouseleave', removeHoverClass);
-                el.addEventListener('mouseenter', addHoverClass);
-                el.addEventListener('mouseleave', removeHoverClass);
-            });
-
-            // Card hovers (displaying square "VIEW" tooltip)
-            const cardHoverables = document.querySelectorAll('[data-cursor-text]');
-            cardHoverables.forEach(el => {
-                el.removeEventListener('mouseenter', addCardHoverClass);
-                el.removeEventListener('mouseleave', removeCardHoverClass);
-                el.addEventListener('mouseenter', addCardHoverClass);
-                el.addEventListener('mouseleave', removeCardHoverClass);
-            });
-        }
-
-        function addHoverClass() {
-            cursorRing.classList.add('cursor-hover');
-            cursorDot.classList.add('cursor-hover');
-        }
-
-        function removeHoverClass() {
-            cursorRing.classList.remove('cursor-hover');
-            cursorDot.classList.remove('cursor-hover');
-        }
-
-        function addCardHoverClass(e) {
-            const textVal = e.currentTarget.getAttribute('data-cursor-text');
-            if (cursorText && textVal) {
-                cursorText.textContent = textVal;
-            }
-            cursorRing.classList.add('cursor-card-hover');
-            cursorDot.classList.add('cursor-card-hover');
-        }
-
-        // Remove card hover details
-        function removeCardHoverClass() {
-            cursorRing.classList.remove('cursor-card-hover');
-            cursorDot.classList.remove('cursor-card-hover');
-            if (cursorText) {
-                cursorText.textContent = '';
-            }
-        }
-
-        updateHoverListeners();
-        window.rebindCursorListeners = updateHoverListeners;
+  function applyTheme(theme) {
+    root.setAttribute("data-theme", theme);
+    root.style.colorScheme = theme;
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", theme === "dark" ? "#0b0b0d" : "#f7f8fa");
     }
-
-
-    /* ==========================================================================
-       2. INFINITE TICKER REPLICATION
-       ========================================================================== */
-    const tickerContent = document.getElementById('ticker-content');
-    if (tickerContent) {
-        // Clone ticker content once to create continuous scrolling gap fill
-        const cloneNode = tickerContent.cloneNode(true);
-        cloneNode.removeAttribute('id');
-        tickerContent.parentNode.appendChild(cloneNode);
+    if (themeBtn) {
+      const isDark = theme === "dark";
+      themeBtn.setAttribute("aria-pressed", String(isDark));
+      themeBtn.setAttribute(
+        "aria-label",
+        isDark ? "Switch to light theme" : "Switch to dark theme"
+      );
     }
+  }
 
+  const savedTheme = localStorage.getItem("theme");
+  if (savedTheme === "dark" || savedTheme === "light") {
+    applyTheme(savedTheme);
+  } else {
+    applyTheme(root.getAttribute("data-theme") || "light");
+  }
 
-    /* ==========================================================================
-       3. STICKY HEADER SCROLL DIRECTION TOGGLE
-       ========================================================================== */
-    const header = document.getElementById('header');
-    let lastScrollY = window.pageYOffset;
-
-    window.addEventListener('scroll', () => {
-        const currentScrollY = window.pageYOffset;
-        
-        if (!header) return;
-
-        // Hide header on scroll down, show on scroll up
-        if (currentScrollY > lastScrollY && currentScrollY > 150) {
-            header.classList.add('header-hidden');
-        } else {
-            header.classList.remove('header-hidden');
-        }
-
-        lastScrollY = currentScrollY;
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+      localStorage.setItem("theme", next);
     });
+  }
 
-
-    /* ==========================================================================
-       4. DARK / LIGHT THEME TOGGLE & PERSISTENCE
-       ========================================================================== */
-    const themeToggleBtn = document.getElementById('theme-toggle');
-    const body = document.body;
-
-    const activeTheme = localStorage.getItem('theme') || 'light';
-    
-    if (activeTheme === 'light') {
-        body.classList.remove('dark-theme');
-        body.classList.add('light-theme');
+  /* ------------------------------------------------------------------------
+     2. Intro Curtain Cleanup (Home)
+     ------------------------------------------------------------------------ */
+  const introEl = document.querySelector(".site-intro");
+  if (introEl) {
+    if (prefersReducedMotion) {
+      introEl.remove();
     } else {
-        body.classList.add('dark-theme');
-        body.classList.remove('light-theme');
+      introEl.addEventListener("animationend", (e) => {
+        if (e.animationName === "site-intro-exit") {
+          introEl.remove();
+        }
+      });
+      setTimeout(() => {
+        if (introEl.parentNode) introEl.remove();
+      }, 1100);
     }
+  }
 
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', () => {
-            if (body.classList.contains('dark-theme')) {
-                body.classList.remove('dark-theme');
-                body.classList.add('light-theme');
-                localStorage.setItem('theme', 'light');
-            } else {
-                body.classList.remove('light-theme');
-                body.classList.add('dark-theme');
-                localStorage.setItem('theme', 'dark');
-            }
-        });
+  /* ------------------------------------------------------------------------
+     3. Floating Scroll-Shrinking Pill Navbar & Sliding Active Indicator
+     ------------------------------------------------------------------------ */
+  const navPill = document.querySelector("[data-nav-pill]");
+  const navIndicator = document.querySelector("[data-nav-indicator]");
+  const activeNavLink = document.querySelector('.nav-link[aria-current="page"]');
+
+  function updateNavIndicator() {
+    if (!navIndicator || !activeNavLink) return;
+    const width = activeNavLink.offsetWidth;
+    const left = activeNavLink.offsetLeft;
+    navIndicator.style.width = `${width}px`;
+    navIndicator.style.transform = `translateX(${left}px)`;
+  }
+
+  function updateScrolledNav() {
+    if (!navPill) return;
+    if (window.scrollY > 40) {
+      navPill.classList.add("is-scrolled");
+    } else {
+      navPill.classList.remove("is-scrolled");
     }
+  }
 
+  updateNavIndicator();
+  updateScrolledNav();
 
-    /* ==========================================================================
-       5. MOBILE MENU INTERACTION
-       ========================================================================== */
-    const mobileToggle = document.getElementById('mobile-toggle');
-    const navMenu = document.getElementById('nav-menu');
-    const navLinks = document.querySelectorAll('.nav-link');
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(updateNavIndicator);
+  }
+  window.addEventListener("resize", updateNavIndicator);
+  window.addEventListener("scroll", updateScrolledNav, { passive: true });
 
-    if (mobileToggle && navMenu) {
-        mobileToggle.addEventListener('click', () => {
-            mobileToggle.classList.toggle('active');
-            navMenu.classList.toggle('active');
-            if (navMenu.classList.contains('active')) {
-                document.body.style.overflow = 'hidden';
-            } else {
-                document.body.style.overflow = 'auto';
-            }
-        });
-
-        navLinks.forEach(link => {
-            link.addEventListener('click', () => {
-                mobileToggle.classList.remove('active');
-                navMenu.classList.remove('active');
-                document.body.style.overflow = 'auto';
-            });
-        });
-    }
-
-
-    /* ==========================================================================
-       6. SCROLL REVEAL (INTERSECTION OBSERVER)
-       ========================================================================== */
-    const revealElements = document.querySelectorAll('.reveal-fade, .reveal-slide-up, .reveal-slide-left, .reveal-slide-right');
-
-    const revealObserver = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('active');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, {
-        threshold: 0.1,
-        rootMargin: '0px 0px -40px 0px'
+  /* ------------------------------------------------------------------------
+     4. Smooth Scrolling (Lenis with native fallback) & Back to Top
+     ------------------------------------------------------------------------ */
+  let lenis = null;
+  if (!prefersReducedMotion && typeof window.Lenis === "function") {
+    lenis = new window.Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
     });
 
-    revealElements.forEach(el => revealObserver.observe(el));
+    function raf(time) {
+      lenis.raf(time);
+      requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
+  }
 
+  const backToTopBtn = document.querySelector("[data-back-to-top]");
+  if (backToTopBtn) {
+    backToTopBtn.addEventListener("click", () => {
+      if (lenis) {
+        lenis.scrollTo(0);
+      } else {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+      }
+    });
+  }
 
-    /* ==========================================================================
-       7. ACTIVE NAV LINK HIGHLIGHTER
-       ========================================================================== */
-    const sections = document.querySelectorAll('section[id]');
-    
-    function highlightActiveLink() {
-        const scrollY = window.pageYOffset;
-        
-        sections.forEach(current => {
-            const sectionHeight = current.offsetHeight;
-            const sectionTop = current.offsetTop - 150; // Match navigation offset
-            const sectionId = current.getAttribute('id');
-            const targetLink = document.querySelector(`.nav-link[href*="${sectionId}"]`);
-            
-            if (targetLink) {
-                if (scrollY > sectionTop && scrollY <= sectionTop + sectionHeight) {
-                    navLinks.forEach(link => link.classList.remove('active'));
-                    targetLink.classList.add('active');
-                }
-            }
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener("click", (e) => {
+      const targetId = anchor.getAttribute("href");
+      if (!targetId || targetId === "#") return;
+      const targetEl = document.querySelector(targetId);
+      if (!targetEl) return;
+      e.preventDefault();
+      if (lenis) {
+        lenis.scrollTo(targetEl, { offset: -80 });
+      } else {
+        targetEl.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth" });
+      }
+    });
+  });
+
+  /* ------------------------------------------------------------------------
+     5. IntersectionObserver Scroll Reveals & Viewport Spin
+     ------------------------------------------------------------------------ */
+  const revealEls = document.querySelectorAll(".reveal");
+  if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+    revealEls.forEach((el) => el.classList.add("is-in"));
+  } else {
+    const revealObserver = new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in");
+            observer.unobserve(entry.target);
+          }
         });
-    }
-    
-    window.addEventListener('scroll', highlightActiveLink);
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+    );
 
+    revealEls.forEach((el) => revealObserver.observe(el));
+  }
 
-    /* ==========================================================================
-       8. PDF CREDENTIAL VIEWER MODAL
-       ========================================================================== */
-    const pdfModal = document.getElementById('pdf-modal');
-    const modalClose = document.getElementById('modal-close');
-    const pdfIframe = document.getElementById('pdf-iframe');
-    const openPdfBtns = document.querySelectorAll('.open-pdf-btn');
-    const fallbackContainer = document.getElementById('fallback-container');
-    const pdfFallbackLink = document.getElementById('pdf-fallback-link');
-
-    function openModal(pdfPath) {
-        if (!pdfModal || !pdfIframe) return;
-
-        pdfIframe.src = pdfPath;
-        if (pdfFallbackLink) {
-            pdfFallbackLink.href = pdfPath;
-        }
-
-        // Display modal
-        pdfModal.classList.add('active');
-        pdfModal.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
-
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        if (isMobile && fallbackContainer && pdfIframe) {
-            fallbackContainer.style.display = 'flex';
-            pdfIframe.style.display = 'none';
-        } else {
-            if (fallbackContainer) fallbackContainer.style.display = 'none';
-            if (pdfIframe) pdfIframe.style.display = 'block';
-        }
-    }
-
-    function closeModal() {
-        if (!pdfModal || !pdfIframe) return;
-
-        pdfModal.classList.remove('active');
-        pdfModal.setAttribute('aria-hidden', 'true');
-        pdfIframe.src = '';
-        document.body.style.overflow = 'auto';
-    }
-
-    openPdfBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const pdfPath = btn.getAttribute('data-pdf');
-            if (pdfPath) {
-                openModal(pdfPath);
-            }
+  const spinEls = document.querySelectorAll(".viewport-spin");
+  if ("IntersectionObserver" in window) {
+    const spinObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          entry.target.classList.toggle("animation-visible", entry.isIntersecting);
         });
+      },
+      { threshold: 0.05 }
+    );
+    spinEls.forEach((el) => spinObserver.observe(el));
+  } else {
+    spinEls.forEach((el) => el.classList.add("animation-visible"));
+  }
+
+  /* ------------------------------------------------------------------------
+     6. Interests Interactive Accordion (Home)
+     ------------------------------------------------------------------------ */
+  const accordionButtons = document.querySelectorAll(".interest-btn");
+  accordionButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const isExpanded = btn.getAttribute("aria-expanded") === "true";
+      const panelId = btn.getAttribute("aria-controls");
+      const panel = panelId ? document.getElementById(panelId) : null;
+
+      // Collapse all other rows for a clean single-open accordion
+      accordionButtons.forEach((otherBtn) => {
+        if (otherBtn !== btn) {
+          otherBtn.setAttribute("aria-expanded", "false");
+          const otherPanelId = otherBtn.getAttribute("aria-controls");
+          const otherPanel = otherPanelId ? document.getElementById(otherPanelId) : null;
+          if (otherPanel) otherPanel.setAttribute("data-open", "false");
+        }
+      });
+
+      const nextState = !isExpanded;
+      btn.setAttribute("aria-expanded", String(nextState));
+      if (panel) {
+        panel.setAttribute("data-open", String(nextState));
+      }
+    });
+  });
+
+  /* ------------------------------------------------------------------------
+     7. Scroll-Words Progress & Highlight Underlines (About)
+     ------------------------------------------------------------------------ */
+  const scrollWordsEl = document.querySelector(".scroll-words");
+  if (scrollWordsEl) {
+    const hlSpans = scrollWordsEl.querySelectorAll(".hl[data-hl]");
+
+    function updateScrollWords() {
+      if (prefersReducedMotion) {
+        scrollWordsEl.style.setProperty("--word-progress", "1");
+        hlSpans.forEach((s) => s.classList.add("lit"));
+        return;
+      }
+
+      const rect = scrollWordsEl.getBoundingClientRect();
+      const vh = window.innerHeight || 900;
+      const start = vh * 0.85;
+      const end = vh * 0.25;
+      const raw = (start - rect.top) / Math.max(1, start - end + rect.height * 0.35);
+      const progress = Math.max(0, Math.min(1, raw));
+
+      scrollWordsEl.style.setProperty("--word-progress", progress.toFixed(3));
+
+      hlSpans.forEach((span) => {
+        const wordStart = parseFloat(span.style.getPropertyValue("--word-start") || "0");
+        if (progress >= wordStart + 0.08) {
+          span.classList.add("lit");
+        }
+      });
+    }
+
+    updateScrollWords();
+    window.addEventListener("scroll", updateScrollWords, { passive: true });
+    window.addEventListener("resize", updateScrollWords, { passive: true });
+  }
+
+  /* ------------------------------------------------------------------------
+     8. 3D Perspective Tilt Card (Contact)
+     ------------------------------------------------------------------------ */
+  const tiltCard = document.querySelector("[data-tilt-card]");
+  if (tiltCard && !prefersReducedMotion && window.matchMedia("(hover: hover)").matches) {
+    tiltCard.addEventListener("pointermove", (e) => {
+      const rect = tiltCard.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      const rx = (-y * 12).toFixed(2);
+      const ry = (x * 12).toFixed(2);
+      tiltCard.style.setProperty("--rx", `${rx}deg`);
+      tiltCard.style.setProperty("--ry", `${ry}deg`);
     });
 
-    if (modalClose) {
-        modalClose.addEventListener('click', closeModal);
-    }
-
-    if (pdfModal) {
-        pdfModal.addEventListener('click', (e) => {
-            if (e.target === pdfModal) {
-                closeModal();
-            }
-        });
-    }
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && pdfModal && pdfModal.classList.contains('active')) {
-            closeModal();
-        }
+    tiltCard.addEventListener("pointerleave", () => {
+      tiltCard.style.setProperty("--rx", "0deg");
+      tiltCard.style.setProperty("--ry", "0deg");
     });
-
-});
+  }
+})();
