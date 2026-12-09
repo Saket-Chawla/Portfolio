@@ -69,11 +69,22 @@
      3. Floating Scroll-Shrinking Pill Navbar & Sliding Active Indicator
      ------------------------------------------------------------------------ */
   const navPill = document.querySelector("[data-nav-pill]");
+  const navList = document.querySelector(".nav-links");
   const navIndicator = document.querySelector("[data-nav-indicator]");
   const navLinks = document.querySelectorAll(".nav-link");
   const activeNavLink = document.querySelector('.nav-link[aria-current="page"]');
 
   let isSlidingFromPrev = false;
+
+  function getNavLinkRect(linkEl) {
+    if (!linkEl || !navList) return { left: 0, width: 0 };
+    const listRect = navList.getBoundingClientRect();
+    const linkRect = linkEl.getBoundingClientRect();
+    return {
+      left: linkRect.left - listRect.left,
+      width: linkRect.width,
+    };
+  }
 
   function setIndicatorRect(left, width) {
     if (!navIndicator) return;
@@ -81,33 +92,52 @@
     navIndicator.style.transform = `translateX(${left}px)`;
   }
 
+  function readPrevNavRect() {
+    try {
+      const raw = sessionStorage.getItem("prevNavRect");
+      sessionStorage.removeItem("prevNavRect");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    try {
+      if (typeof window.name === "string" && window.name.startsWith("SC_NAV:")) {
+        const raw = window.name.slice("SC_NAV:".length);
+        window.name = "";
+        return JSON.parse(raw);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function writePrevNavRect(rect) {
+    const serialized = JSON.stringify(rect);
+    try {
+      sessionStorage.setItem("prevNavRect", serialized);
+    } catch (e) {}
+    try {
+      window.name = `SC_NAV:${serialized}`;
+    } catch (e) {}
+  }
+
   function updateNavIndicator(animateFromPrev = false) {
     if (!navIndicator || !activeNavLink) return;
-    const width = activeNavLink.offsetWidth;
-    const left = activeNavLink.offsetLeft;
+    const { left, width } = getNavLinkRect(activeNavLink);
 
     if (animateFromPrev && !prefersReducedMotion) {
-      try {
-        const raw = sessionStorage.getItem("prevNavRect");
-        sessionStorage.removeItem("prevNavRect");
-        if (raw) {
-          const prev = JSON.parse(raw);
-          if (typeof prev.left === "number" && typeof prev.width === "number") {
-            isSlidingFromPrev = true;
-            navIndicator.style.transition = "none";
-            setIndicatorRect(prev.left, prev.width);
-            void navIndicator.offsetWidth;
-            navIndicator.style.transition = "";
-            requestAnimationFrame(() => {
-              setIndicatorRect(left, width);
-              setTimeout(() => {
-                isSlidingFromPrev = false;
-              }, 520);
-            });
-            return;
-          }
-        }
-      } catch (e) {}
+      const prev = readPrevNavRect();
+      if (prev && typeof prev.left === "number" && typeof prev.width === "number") {
+        isSlidingFromPrev = true;
+        navIndicator.style.transition = "none";
+        setIndicatorRect(prev.left, prev.width);
+        void navIndicator.offsetWidth;
+        navIndicator.style.transition = "";
+        requestAnimationFrame(() => {
+          setIndicatorRect(left, width);
+          setTimeout(() => {
+            isSlidingFromPrev = false;
+          }, 520);
+        });
+        return;
+      }
     }
 
     setIndicatorRect(left, width);
@@ -116,15 +146,10 @@
   navLinks.forEach((link) => {
     link.addEventListener("click", () => {
       if (!activeNavLink || prefersReducedMotion) return;
-      try {
-        sessionStorage.setItem(
-          "prevNavRect",
-          JSON.stringify({
-            left: activeNavLink.offsetLeft,
-            width: activeNavLink.offsetWidth,
-          })
-        );
-      } catch (e) {}
+      const rect = getNavLinkRect(activeNavLink);
+      writePrevNavRect(rect);
+      const targetRect = getNavLinkRect(link);
+      setIndicatorRect(targetRect.left, targetRect.width);
     });
   });
 
