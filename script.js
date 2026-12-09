@@ -70,33 +70,90 @@
      ------------------------------------------------------------------------ */
   const navPill = document.querySelector("[data-nav-pill]");
   const navIndicator = document.querySelector("[data-nav-indicator]");
+  const navLinks = document.querySelectorAll(".nav-link");
   const activeNavLink = document.querySelector('.nav-link[aria-current="page"]');
 
-  function updateNavIndicator() {
-    if (!navIndicator || !activeNavLink) return;
-    const width = activeNavLink.offsetWidth;
-    const left = activeNavLink.offsetLeft;
+  let isSlidingFromPrev = false;
+
+  function setIndicatorRect(left, width) {
+    if (!navIndicator) return;
     navIndicator.style.width = `${width}px`;
     navIndicator.style.transform = `translateX(${left}px)`;
   }
 
-  function updateScrolledNav() {
+  function updateNavIndicator(animateFromPrev = false) {
+    if (!navIndicator || !activeNavLink) return;
+    const width = activeNavLink.offsetWidth;
+    const left = activeNavLink.offsetLeft;
+
+    if (animateFromPrev && !prefersReducedMotion) {
+      try {
+        const raw = sessionStorage.getItem("prevNavRect");
+        sessionStorage.removeItem("prevNavRect");
+        if (raw) {
+          const prev = JSON.parse(raw);
+          if (typeof prev.left === "number" && typeof prev.width === "number") {
+            isSlidingFromPrev = true;
+            navIndicator.style.transition = "none";
+            setIndicatorRect(prev.left, prev.width);
+            void navIndicator.offsetWidth;
+            navIndicator.style.transition = "";
+            requestAnimationFrame(() => {
+              setIndicatorRect(left, width);
+              setTimeout(() => {
+                isSlidingFromPrev = false;
+              }, 520);
+            });
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    setIndicatorRect(left, width);
+  }
+
+  navLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+      if (!activeNavLink || prefersReducedMotion) return;
+      try {
+        sessionStorage.setItem(
+          "prevNavRect",
+          JSON.stringify({
+            left: activeNavLink.offsetLeft,
+            width: activeNavLink.offsetWidth,
+          })
+        );
+      } catch (e) {}
+    });
+  });
+
+  function updateScrolledNav(scrollPos) {
     if (!navPill) return;
-    if (window.scrollY > 40) {
+    const y = typeof scrollPos === "number"
+      ? scrollPos
+      : window.scrollY || document.documentElement.scrollTop || 0;
+    if (y > 24) {
       navPill.classList.add("is-scrolled");
     } else {
       navPill.classList.remove("is-scrolled");
     }
   }
 
-  updateNavIndicator();
+  updateNavIndicator(true);
   updateScrolledNav();
 
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(updateNavIndicator);
+    document.fonts.ready.then(() => {
+      if (!isSlidingFromPrev) {
+        updateNavIndicator(false);
+      } else {
+        setTimeout(() => updateNavIndicator(false), 540);
+      }
+    });
   }
-  window.addEventListener("resize", updateNavIndicator);
-  window.addEventListener("scroll", updateScrolledNav, { passive: true });
+  window.addEventListener("resize", () => updateNavIndicator(false));
+  window.addEventListener("scroll", () => updateScrolledNav(), { passive: true });
 
   /* ------------------------------------------------------------------------
      4. Smooth Scrolling (Lenis with native fallback) & Back to Top
@@ -107,6 +164,10 @@
       duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
+    });
+
+    lenis.on("scroll", ({ scroll }) => {
+      updateScrolledNav(scroll);
     });
 
     function raf(time) {
